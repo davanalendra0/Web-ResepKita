@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-forest: #0f3d2a;
+  --color-leaf: #1f7a4d;
+  --color-lime: #c8f169;
+  --color-mint: #eaf1e4;
+  --color-cream: #fbf8f1;
+  --color-danger: #9b2c1f;
+  --font-serif: var(--f-serif), Georgia, serif;
+  --font-sans: var(--f-sans), system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-cream);
+    color: var(--color-forest);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-leaf);
+    outline-offset: 2px;
+  }
+}
