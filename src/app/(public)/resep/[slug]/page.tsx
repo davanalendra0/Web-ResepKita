@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { categoryName, findRecipe, type Recipe } from "@/lib/data";
+import { findRecipe } from "@/lib/data";
+
+export const dynamic = "force-dynamic";
 
 const CATALOG_HREF = "/resep";
 
@@ -13,23 +15,21 @@ interface RecipeDetailPageProps {
   params: Promise<RecipeDetailParams>;
 }
 
-const getRecipeKindLabel = (recipe: Recipe): string =>
+type RecipeDetail = NonNullable<Awaited<ReturnType<typeof findRecipe>>>;
+
+const getRecipeKindLabel = (recipe: RecipeDetail): string =>
   recipe.type === "food" ? "Makanan" : "Minuman";
 
-const formatMetaLine = (recipe: Recipe): string => {
-  const parts = [
-    getRecipeKindLabel(recipe),
-    categoryName(recipe.category),
-  ].filter((part): part is string => Boolean(part));
-
-  return parts.join(" · ");
-};
+const formatMetaLine = (recipe: RecipeDetail): string =>
+  [getRecipeKindLabel(recipe), recipe.categories?.name]
+    .filter((part): part is string => Boolean(part))
+    .join(" · ");
 
 export async function generateMetadata({
   params,
 }: RecipeDetailPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const recipe = findRecipe(slug);
+  const recipe = await findRecipe(slug);
 
   if (!recipe) {
     return {};
@@ -37,7 +37,7 @@ export async function generateMetadata({
 
   return {
     title: recipe.title,
-    description: recipe.description,
+    description: recipe.description ?? undefined,
   };
 }
 
@@ -45,15 +45,15 @@ export default async function RecipeDetailPage({
   params,
 }: RecipeDetailPageProps) {
   const { slug } = await params;
-  const recipe = findRecipe(slug);
+  const recipe = await findRecipe(slug);
 
   if (!recipe) {
     notFound();
   }
 
   const metaLine = formatMetaLine(recipe);
-  const prepMinutes = Math.max(0, recipe.prep);
-  const cookMinutes = Math.max(0, recipe.cook);
+  const prepMinutes = Math.max(0, recipe.preparation_time);
+  const cookMinutes = Math.max(0, recipe.cooking_time);
 
   return (
     <article aria-labelledby="recipe-title">
@@ -75,7 +75,11 @@ export default async function RecipeDetailPage({
         {recipe.title}
       </h1>
 
-      <p className="max-w-2xl text-lg text-forest/90">{recipe.description}</p>
+      {recipe.description && (
+        <p className="max-w-2xl text-lg text-forest/90">
+          {recipe.description}
+        </p>
+      )}
 
       <div className="my-6 flex flex-wrap gap-3 border-y-2 border-forest py-4 font-semibold">
         <span className="rounded-full bg-lime px-4 py-2">
@@ -98,13 +102,13 @@ export default async function RecipeDetailPage({
             Bahan
           </h2>
           <ul>
-            {recipe.ingredients.map(([name, amount], index) => (
+            {recipe.ingredients.map((ingredient) => (
               <li
-                key={`${name}-${index}`}
+                key={ingredient.id}
                 className="flex justify-between gap-4 border-b border-mint py-2 last:border-b-0"
               >
-                <span>{name}</span>
-                <strong className="shrink-0">{amount}</strong>
+                <span>{ingredient.name}</span>
+                <strong className="shrink-0">{ingredient.amount}</strong>
               </li>
             ))}
           </ul>
@@ -118,8 +122,8 @@ export default async function RecipeDetailPage({
             Langkah Pembuatan
           </h2>
           <ol className="list-decimal space-y-4 pl-6 text-lg marker:font-extrabold marker:text-leaf">
-            {recipe.steps.map((step, index) => (
-              <li key={`${index}-${step}`}>{step}</li>
+            {recipe.instructions.map((step) => (
+              <li key={step.id}>{step.description}</li>
             ))}
           </ol>
         </section>

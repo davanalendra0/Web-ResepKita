@@ -1,199 +1,229 @@
-// Data contoh. Diganti query Supabase di tahap 4.
+import { createClient } from "@supabase/supabase-js";
+
 export type RecipeType = "food" | "drink";
 
-export type Ingredient = [name: string, amount: string];
+export interface RecipeCategoryRef {
+  name: string;
+}
 
-export type Recipe = {
+export interface Recipe {
+  id: string;
   slug: string;
   title: string;
-  description: string;
+  description: string | null;
   type: RecipeType;
-  category?: string;
-  prep: number;
-  cook: number;
-  createdAt: string;
-  ingredients: Ingredient[];
-  steps: string[];
-};
+  preparation_time: number;
+  cooking_time: number;
+  categories: RecipeCategoryRef | null;
+}
 
-export type Category = {
+export interface IngredientItem {
+  id: string;
+  name: string;
+  amount: string;
+}
+
+export interface InstructionItem {
+  id: string;
+  description: string;
+}
+
+export interface RecipeDetail extends Recipe {
+  ingredients: IngredientItem[];
+  instructions: InstructionItem[];
+}
+
+export interface Category {
+  id: string;
   slug: string;
   name: string;
-  parent?: string;
-};
+  parent_id: string | null;
+}
 
-export type RecipeQuery = {
+export interface ListRecipesParams {
   q?: string;
   jenis?: string;
   kategori?: string;
   page?: number;
-};
+}
 
-export type RecipeListResult = {
+export interface ListRecipesResult {
   items: Recipe[];
   pages: number;
   current: number;
-};
+}
 
 export const PER_PAGE = 12;
 
-export const categories: Category[] = [
-  { slug: "hidangan-utama", name: "Hidangan Utama" },
-  { slug: "nasi", name: "Nasi", parent: "hidangan-utama" },
-  { slug: "camilan", name: "Camilan" },
-];
+const CARD_COLUMNS =
+  "id, slug, title, description, type, preparation_time, cooking_time, categories(name)";
+const DETAIL_COLUMNS = `${CARD_COLUMNS}, ingredients(id, name, amount), instructions(id, description)`;
+const CATEGORY_COLUMNS = "id, slug, name, parent_id";
 
-const recipes: Recipe[] = [
-  {
-    slug: "nasi-goreng-kampung",
-    title: "Nasi Goreng Kampung",
-    description: "Nasi goreng gurih dengan bumbu ulek.",
-    type: "food",
-    category: "nasi",
-    prep: 10,
-    cook: 10,
-    createdAt: "2026-12-20",
-    ingredients: [
-      ["Nasi putih dingin", "2 piring"],
-      ["Bawang merah", "4 butir"],
-      ["Telur", "2 butir"],
-      ["Kecap manis", "1 sdm"],
-    ],
-    steps: [
-      "Haluskan bawang.",
-      "Tumis bumbu hingga harum, lalu orak-arik telur.",
-      "Masukkan nasi dan kecap, aduk rata.",
-    ],
-  },
-  {
-    slug: "es-teh-serai",
-    title: "Es Teh Serai",
-    description: "Teh dingin wangi serai.",
-    type: "drink",
-    prep: 5,
-    cook: 10,
-    createdAt: "2026-12-18",
-    ingredients: [
-      ["Air", "500 ml"],
-      ["Serai", "2 batang"],
-      ["Teh celup", "2 kantong"],
-    ],
-    steps: [
-      "Rebus air bersama serai.",
-      "Seduh teh, lalu dinginkan.",
-      "Sajikan dengan es.",
-    ],
-  },
-  {
-    slug: "pisang-goreng",
-    title: "Pisang Goreng",
-    description: "Renyah di luar, lembut di dalam.",
-    type: "food",
-    category: "camilan",
-    prep: 10,
-    cook: 15,
-    createdAt: "2026-12-15",
-    ingredients: [
-      ["Pisang kepok", "6 buah"],
-      ["Tepung terigu", "150 g"],
-      ["Air", "180 ml"],
-    ],
-    steps: [
-      "Campur tepung dan air.",
-      "Celupkan pisang ke adonan.",
-      "Goreng hingga keemasan.",
-    ],
-  },
-  {
-    slug: "soto-ayam",
-    title: "Soto Ayam",
-    description: "Kuah kuning hangat dengan suwiran ayam.",
-    type: "food",
-    category: "hidangan-utama",
-    prep: 20,
-    cook: 45,
-    createdAt: "2026-12-12",
-    ingredients: [
-      ["Ayam", "500 g"],
-      ["Kunyit", "3 cm"],
-      ["Air", "1,5 liter"],
-    ],
-    steps: [
-      "Rebus ayam hingga empuk.",
-      "Tumis bumbu dan masukkan ke kuah.",
-      "Suwir ayam, lalu sajikan.",
-    ],
-  },
-];
+// Hanya untuk baca publik. Sesi admin (tahap 5) memakai @supabase/ssr.
+function getPublicClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-const categoryBySlug = new Map(categories.map((c) => [c.slug, c]));
-const recipeBySlug = new Map(recipes.map((r) => [r.slug, r]));
+  if (!supabaseUrl || !publishableKey) {
+    throw new Error(
+      "Missing Supabase public environment variables: NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
+    );
+  }
 
-export const categoryName = (slug?: string): string | undefined =>
-  slug ? categoryBySlug.get(slug)?.name : undefined;
+  return createClient(supabaseUrl, publishableKey);
+}
 
-export const findRecipe = (slug: string): Recipe | undefined =>
-  recipeBySlug.get(slug);
+function escapeLikePattern(value: string): string {
+  return value.trim().replace(/[\\%_]/g, "\\$&");
+}
 
-function collectCategorySlugs(rootSlug: string): Set<string> {
-  const result = new Set<string>();
-  const stack = [rootSlug];
+function collectDescendantIds(categories: Category[], rootId: string): string[] {
+  const visited = new Set<string>();
+  const stack: string[] = [rootId];
 
   while (stack.length > 0) {
-    const current = stack.pop()!;
-    if (result.has(current)) continue;
-    result.add(current);
+    const currentId = stack.pop();
+    if (!currentId || visited.has(currentId)) continue;
+    visited.add(currentId);
 
     for (const category of categories) {
-      if (category.parent === current && !result.has(category.slug)) {
-        stack.push(category.slug);
+      if (category.parent_id === currentId && !visited.has(category.id)) {
+        stack.push(category.id);
       }
     }
   }
 
-  return result;
+  return Array.from(visited);
 }
 
-export function listRecipes({
+function normalizeRecipeType(jenis: string): RecipeType | "" {
+  return jenis === "food" || jenis === "drink" ? jenis : "";
+}
+
+function normalizeRecipeRow(row: Record<string, unknown>): Recipe {
+  const rawCategory = row.categories;
+  const category = Array.isArray(rawCategory)
+    ? (rawCategory[0] as RecipeCategoryRef | undefined) ?? null
+    : (rawCategory as RecipeCategoryRef | null | undefined) ?? null;
+
+  return {
+    id: String(row.id ?? ""),
+    slug: String(row.slug ?? ""),
+    title: String(row.title ?? ""),
+    description: typeof row.description === "string" ? row.description : null,
+    type: row.type === "drink" ? "drink" : "food",
+    preparation_time: Number(row.preparation_time ?? 0),
+    cooking_time: Number(row.cooking_time ?? 0),
+    categories: category,
+  };
+}
+
+export async function getCategories(): Promise<Category[]> {
+  const client = getPublicClient();
+  const { data, error } = await client
+    .from("categories")
+    .select(CATEGORY_COLUMNS)
+    .order("name");
+
+  if (error) throw error;
+  return (data ?? []) as Category[];
+}
+
+export async function listRecipes({
   q = "",
   jenis = "",
   kategori = "",
   page = 1,
-}: RecipeQuery = {}): RecipeListResult {
-  const keyword = q.trim().toLowerCase();
-  const normalizedType =
-    jenis === "food" || jenis === "drink" ? jenis : undefined;
-  const allowedCategories =
-    normalizedType === "food" && kategori
-      ? collectCategorySlugs(kategori)
-      : undefined;
+}: ListRecipesParams = {}): Promise<ListRecipesResult> {
+  const client = getPublicClient();
+  const recipeType = normalizeRecipeType(jenis);
+  const searchTerm = escapeLikePattern(q);
 
-  const found = recipes
-    .filter((recipe) => {
-      if (keyword && !recipe.title.toLowerCase().includes(keyword)) {
-        return false;
-      }
-      if (normalizedType && recipe.type !== normalizedType) {
-        return false;
-      }
-      if (
-        allowedCategories &&
-        (!recipe.category || !allowedCategories.has(recipe.category))
-      ) {
-        return false;
-      }
-      return true;
-    })
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  let categoryIds: string[] | null = null;
+  if (recipeType === "food" && kategori.trim()) {
+    const allCategories = await getCategories();
+    const rootCategory = allCategories.find((c) => c.slug === kategori.trim());
+    categoryIds = rootCategory
+      ? collectDescendantIds(allCategories, rootCategory.id)
+      : [];
+  }
 
-  const pages = Math.max(1, Math.ceil(found.length / PER_PAGE));
-  const safePage = Number.isFinite(page) ? Math.floor(page) : 1;
-  const current = Math.min(Math.max(1, safePage), pages);
-  const start = (current - 1) * PER_PAGE;
+  const buildFilteredQuery = (columns: string, head = false) => {
+    let query = client.from("recipes").select(columns, { count: "exact", head });
+
+    if (searchTerm) {
+      query = query.ilike("title", `%${searchTerm}%`);
+    }
+    if (recipeType) {
+      query = query.eq("type", recipeType);
+    }
+    if (categoryIds !== null) {
+      if (categoryIds.length === 0) {
+        return null;
+      }
+      query = query.in("category_id", categoryIds);
+    }
+
+    return query;
+  };
+
+  const countQuery = buildFilteredQuery("id", true);
+  let totalCount = 0;
+
+  if (countQuery) {
+    const { count, error: countError } = await countQuery;
+    if (countError) throw countError;
+    totalCount = count ?? 0;
+  }
+
+  const pages = Math.max(1, Math.ceil(totalCount / PER_PAGE));
+  const current = Math.min(Math.max(1, Math.floor(page) || 1), pages);
+  const from = (current - 1) * PER_PAGE;
+  const to = from + PER_PAGE - 1;
+
+  const listQuery = buildFilteredQuery(CARD_COLUMNS);
+  if (!listQuery) {
+    return { items: [], pages, current };
+  }
+
+  const { data, error } = await listQuery
+    .order("created_at", { ascending: false })
+    .order("id")
+    .range(from, to);
+
+  if (error) throw error;
+
+  const items = (data ?? []).map((row) =>
+    normalizeRecipeRow(row as unknown as Record<string, unknown>)
+  );
+
+  return { items, pages, current };
+}
+
+export async function findRecipe(slug: string): Promise<RecipeDetail | null> {
+  const client = getPublicClient();
+  const { data, error } = await client
+    .from("recipes")
+    .select(DETAIL_COLUMNS)
+    .eq("slug", slug)
+    .order("sort_order", { referencedTable: "ingredients" })
+    .order("sort_order", { referencedTable: "instructions" })
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) return null;
+
+  const row = data as unknown as Record<string, unknown>;
+  const base = normalizeRecipeRow(row);
 
   return {
-    items: found.slice(start, start + PER_PAGE),
-    pages,
-    current,
+    ...base,
+    ingredients: Array.isArray(row.ingredients)
+      ? (row.ingredients as IngredientItem[])
+      : [],
+    instructions: Array.isArray(row.instructions)
+      ? (row.instructions as InstructionItem[])
+      : [],
   };
 }

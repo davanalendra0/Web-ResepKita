@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Grid, SearchForm } from "@/components/ui";
-import { categories, listRecipes, type RecipeType } from "@/lib/data";
+import { getCategories, listRecipes, type RecipeType } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Semua Resep" };
+
+export const dynamic = "force-dynamic";
 
 type SearchParamValue = string | string[] | undefined;
 type SearchParams = Record<string, SearchParamValue>;
@@ -65,12 +67,15 @@ export default async function RecipesPage({ searchParams }: RecipesPageProps) {
     jenis === "food" ? getSingleParam(resolvedParams, "kategori") : "";
   const requestedPage = parsePageParam(getSingleParam(resolvedParams, "page"));
 
-  const { items, pages, current } = listRecipes({
-    q,
-    jenis,
-    kategori,
-    page: requestedPage,
-  });
+  const [{ items, pages, current }, categories] = await Promise.all([
+    listRecipes({
+      q,
+      jenis,
+      kategori,
+      page: requestedPage,
+    }),
+    getCategories(),
+  ]);
 
   const categoryOptions: FilterOption[] = [
     { value: "", label: "Semua kategori" },

@@ -2,11 +2,13 @@ import Link from "next/link";
 import { Grid, SearchForm } from "@/components/ui";
 import { listRecipes } from "@/lib/data";
 
+export const dynamic = "force-dynamic";
+
 const CATALOG_HREF = "/resep";
 const FEATURED_RECIPE_COUNT = 3;
 
-export default function Home() {
-  const { items } = listRecipes();
+export default async function Home() {
+  const { items } = await listRecipes();
   const latestRecipes = items.slice(0, FEATURED_RECIPE_COUNT);
 
   return (
@@ -32,7 +34,11 @@ export default function Home() {
         </Link>
       </div>
 
-      <Grid items={latestRecipes} />
+      {latestRecipes.length > 0 ? (
+        <Grid items={latestRecipes} />
+      ) : (
+        <p className="text-forest/80">Belum ada resep.</p>
+      )}
     </section>
   );
 }
