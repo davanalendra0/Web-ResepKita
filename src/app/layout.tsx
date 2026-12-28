@@ -8,6 +8,7 @@ const sans = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--f-sans" });
 export const metadata: Metadata = {
   title: { default: "ResepKita", template: "%s · ResepKita" },
   description: "Katalog resep makanan dan minuman.",
+  icons: { icon: "/favicon.webp" },
 };
 
 export default function RootLayout({
