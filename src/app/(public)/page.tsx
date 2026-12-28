@@ -4,41 +4,27 @@ import { listRecipes } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
-const CATALOG_HREF = "/resep";
-const FEATURED_RECIPE_COUNT = 3;
-
 export default async function Home() {
-  const { items } = await listRecipes();
-  const latestRecipes = items.slice(0, FEATURED_RECIPE_COUNT);
-
+  const { items } = await listRecipes({});
   return (
-    <section aria-labelledby="home-heading">
-      <h1
-        id="home-heading"
-        className="max-w-3xl font-serif text-[52px] leading-none font-extrabold lg:text-[72px]"
-      >
+    <>
+      <h1 className="max-w-3xl font-serif text-[52px] font-extrabold leading-none lg:text-[72px]">
         Mau masak apa hari ini?
       </h1>
-
       <div className="my-7">
         <SearchForm />
       </div>
-
       <div className="mb-5 flex items-end justify-between border-b border-forest pb-3">
         <h2 className="font-serif text-[26px] font-extrabold">Resep Terbaru</h2>
-        <Link
-          href={CATALOG_HREF}
-          className="font-semibold underline hover:text-leaf"
-        >
+        <Link href="/resep" className="font-semibold underline hover:text-leaf">
           Semua Resep
         </Link>
       </div>
-
-      {latestRecipes.length > 0 ? (
-        <Grid items={latestRecipes} />
+      {items.length ? (
+        <Grid items={items.slice(0, 3)} />
       ) : (
-        <p className="text-forest/80">Belum ada resep.</p>
+        <p>Belum ada resep.</p>
       )}
-    </section>
+    </>
   );
 }

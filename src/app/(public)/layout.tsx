@@ -1,44 +1,31 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 
-const BRAND_NAME = "ResepKita";
-const HOME_HREF = "/";
-const CATALOG_HREF = "/resep";
-const ADMIN_LOGIN_HREF = "/admin/login";
+const nav = "inline-flex min-h-11 items-center font-semibold hover:text-leaf";
 
-const NAV_LINK_CLASS =
-  "inline-flex min-h-11 items-center font-semibold hover:text-leaf";
-
-interface PublicLayoutProps {
-  children: ReactNode;
-}
-
-export default function PublicLayout({ children }: PublicLayoutProps) {
-  const currentYear = new Date().getFullYear();
-
+export default function PublicLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-4 sm:px-8">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-forest py-3">
-        <Link href={HOME_HREF} className="font-serif text-2xl font-extrabold">
-          {BRAND_NAME}
+        <Link href="/" className="font-serif text-2xl font-extrabold">
+          ResepKita
         </Link>
-        <nav aria-label="Navigasi utama" className="flex gap-5">
-          <Link href={HOME_HREF} className={NAV_LINK_CLASS}>
+        <nav className="flex gap-5">
+          <Link href="/" className={nav}>
             Beranda
           </Link>
-          <Link href={CATALOG_HREF} className={NAV_LINK_CLASS}>
+          <Link href="/resep" className={nav}>
             Semua Resep
           </Link>
         </nav>
       </header>
-
       <main className="flex-1 py-10">{children}</main>
-
       <footer className="flex justify-between border-t border-forest py-4 text-sm">
-        <p>
-          © {currentYear} {BRAND_NAME}
-        </p>
-        <Link href={ADMIN_LOGIN_HREF} className="underline hover:text-leaf">
+        <p>© {new Date().getFullYear()} ResepKita</p>
+        <Link href="/admin/login" className="underline">
           Admin
         </Link>
       </footer>
